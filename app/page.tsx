@@ -1,65 +1,107 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState } from "react";
+import Link from "next/link";
+
+export default function OTPEncryptPage() {
+  const [message, setMessage] = useState("");
+  const [key, setKey] = useState("");
+  const [cipher, setCipher] = useState("");
+  const [error, setError] = useState("");
+
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+  const generateKey = () => {
+    const cleanMessage = message.toUpperCase().replace(/[^A-Z]/g, "");
+    let newKey = "";
+    for (let i = 0; i < cleanMessage.length; i++) {
+      const randIndex = Math.floor(Math.random() * 26);
+      newKey += alphabet[randIndex];
+    }
+    setKey(newKey);
+    setError("");
+  };
+
+  const encryptOTP = () => {
+    const cleanMessage = message.toUpperCase().replace(/[^A-Z]/g, "");
+    const cleanKey = key.toUpperCase().replace(/[^A-Z]/g, "");
+
+    if (cleanKey.length !== cleanMessage.length) {
+      setError("Klucz musi mieć dokładnie tyle liter co wiadomość!");
+      setCipher("");
+      return;
+    }
+
+    let result = "";
+    for (let i = 0; i < cleanMessage.length; i++) {
+      const m = alphabet.indexOf(cleanMessage[i]);
+      const k = alphabet.indexOf(cleanKey[i]);
+      const c = (m + k) % 26;
+      result += alphabet[c];
+    }
+
+    setCipher(result);
+    setError("");
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(cipher);
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="min-h-screen flex flex-col items-center justify-start p-8 space-y-6">
+      <h1 className="text-2xl font-bold">Zaszyfruj wiadomość (OTP)</h1>
+
+      <p className="font-bold">Wpisz wiadomość, którą chcesz zaszyfrować.</p>
+      <textarea
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        className="border rounded p-2 w-full max-w-lg h-24 font-mono font-bold"
+        placeholder="Twoja wiadomość..."
+      />
+
+      <p className="font-bold">Tajny klucz (możesz wpisać lub wygenerować):</p>
+      <div className="flex space-x-2">
+        <input
+          value={key}
+          onChange={(e) => setKey(e.target.value.toUpperCase())}
+          className="border rounded p-2 flex-1 font-mono font-bold"
+          placeholder="Klucz..."
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+        <button
+          onClick={generateKey}
+          className="bg-blue-600 text-white px-4 rounded font-bold"
+        >
+          Wygeneruj klucz
+        </button>
+      </div>
+
+      <button
+        onClick={encryptOTP}
+        className="bg-green-600 text-white px-4 py-2 rounded font-bold"
+      >
+        Wygeneruj szyfr
+      </button>
+
+      {error && <p className="text-red-600 font-semibold font-bold">{error}</p>}
+
+      {cipher && (
+        <div className="flex flex-col space-y-2">
+          <p className="font-mono font-bold text-xl bg-gray-200 p-2 rounded">
+            Wygenerowany szyfr: {cipher}
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            onClick={copyToClipboard}
+            className="bg-gray-800 text-white px-4 py-2 rounded font-bold"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            Skopiuj szyfr
+          </button>
         </div>
-      </main>
-    </div>
+      )}
+
+      <Link href="/decrypt" className="text-blue-700 underline mt-4 font-bold">
+        Odszyfruj wiadomość
+      </Link>
+    </main>
   );
 }
