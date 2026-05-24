@@ -8,28 +8,45 @@ export default function OTPDecryptPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
+  // 🔓 XOR DECRYPT (to samo co encrypt)
   const decryptOTP = () => {
-    const cleanCipher = cipher.toUpperCase().replace(/[^A-Z]/g, "");
-    const cleanKey = key.toUpperCase().replace(/[^A-Z]/g, "");
+    try {
+      if (!cipher || !key) {
+        setError("Brak szyfrogramu lub klucza!");
+        return;
+      }
 
-    if (cleanKey.length !== cleanCipher.length) {
-      setError("Klucz musi mieć dokładnie tyle liter co zaszyfrowana wiadomość!");
-      setMessage("");
-      return;
+      // base64 → bytes
+      const cipherBytes = Uint8Array.from(atob(cipher), (c) =>
+        c.charCodeAt(0)
+      );
+
+      const keyBytes = Uint8Array.from(atob(key), (c) =>
+        c.charCodeAt(0)
+      );
+
+      if (cipherBytes.length !== keyBytes.length) {
+        setError(
+          `Klucz musi mieć dokładnie ${cipherBytes.length} bajtów (ma ${keyBytes.length})`
+        );
+        setMessage("");
+        return;
+      }
+
+      const resultBytes = new Uint8Array(cipherBytes.length);
+
+      for (let i = 0; i < cipherBytes.length; i++) {
+        resultBytes[i] = cipherBytes[i] ^ keyBytes[i]; // XOR 🔥
+      }
+
+      const decoder = new TextDecoder();
+      const result = decoder.decode(resultBytes);
+
+      setMessage(result);
+      setError("");
+    } catch (e) {
+      setError("Błąd deszyfrowania (sprawdź base64)");
     }
-
-    let result = "";
-    for (let i = 0; i < cleanCipher.length; i++) {
-      const c = alphabet.indexOf(cleanCipher[i]);
-      const k = alphabet.indexOf(cleanKey[i]);
-      const m = (c - k + 26) % 26;
-      result += alphabet[m];
-    }
-
-    setMessage(result);
-    setError("");
   };
 
   const copyToClipboard = () => {
@@ -37,52 +54,49 @@ export default function OTPDecryptPage() {
   };
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-start p-8 space-y-6">
-      <h1 className="text-2xl font-bold">Odszyfruj wiadomość (OTP)</h1>
+    <main className="min-h-screen flex flex-col items-center p-6 space-y-4">
+      <h1 className="text-2xl font-bold">🔓 OTP XOR Decrypt</h1>
 
-      <p>Wpisz zaszyfrowaną wiadomość:</p>
+      {/* CIPHER */}
       <textarea
+        className="border p-2 w-full max-w-xl h-28 font-mono"
+        placeholder="Szyfrogram (base64)"
         value={cipher}
         onChange={(e) => setCipher(e.target.value)}
-        className="border rounded p-2 w-full max-w-lg h-24"
-        placeholder="Zaszyfrowana wiadomość..."
       />
 
-      <p>
-        Wprowadź tajny klucz{" "}
-        <span
-          title="Jest to klucz, którego użyłeś do zaszyfrowania wiadomości. Jeżeli zapomniałeś tego klucza, to niestety nie jesteś w stanie odszyfrować wiadomości."
-          className="cursor-help text-blue-600"
-        >
-          ⓘ
-        </span>
-      </p>
+      {/* KEY */}
       <input
+        className="border p-2 w-full max-w-xl font-mono"
+        placeholder="Klucz (base64)"
         value={key}
-        onChange={(e) => setKey(e.target.value.toUpperCase())}
-        className="border rounded p-2 w-full max-w-lg"
-        placeholder="Tajny klucz..."
+        onChange={(e) => setKey(e.target.value)}
       />
 
+      {/* BUTTON */}
       <button
         onClick={decryptOTP}
-        className="bg-green-600 text-white px-4 py-2 rounded mt-2"
+        className="bg-green-600 text-white px-4 py-2 rounded font-bold"
       >
-        Odszyfruj wiadomość
+        🔓 Odszyfruj
       </button>
 
-      {error && <p className="text-red-600 font-semibold">{error}</p>}
+      {/* ERROR */}
+      {error && (
+        <p className="text-red-600 font-bold">{error}</p>
+      )}
 
+      {/* OUTPUT */}
       {message && (
-        <div className="flex flex-col space-y-2 mt-4">
-          <p className="font-mono bg-gray-200 p-2 rounded">
-            Odszyfrowana wiadomość: {message}
-          </p>
+        <div className="bg-gray-200 p-3 w-full max-w-xl break-all">
+          <p className="font-bold">Wiadomość:</p>
+          <p className="font-mono">{message}</p>
+
           <button
             onClick={copyToClipboard}
-            className="bg-gray-800 text-white px-4 py-2 rounded"
+            className="mt-2 bg-black text-white px-3 py-1 rounded"
           >
-            Skopiuj wiadomość
+            Kopiuj
           </button>
         </div>
       )}
