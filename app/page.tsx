@@ -1,107 +1,122 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 
-export default function OTPEncryptPage() {
+export default function OTPXORPage() {
   const [message, setMessage] = useState("");
   const [key, setKey] = useState("");
-  const [cipher, setCipher] = useState("");
+  const [output, setOutput] = useState("");
   const [error, setError] = useState("");
 
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
+  // 🔑 GENEROWANIE KLUCZA (crypto-safe)
   const generateKey = () => {
-    const cleanMessage = message.toUpperCase().replace(/[^A-Z]/g, "");
-    let newKey = "";
-    for (let i = 0; i < cleanMessage.length; i++) {
-      const randIndex = Math.floor(Math.random() * 26);
-      newKey += alphabet[randIndex];
-    }
-    setKey(newKey);
-    setError("");
-  };
-
-  const encryptOTP = () => {
-    const cleanMessage = message.toUpperCase().replace(/[^A-Z]/g, "");
-    const cleanKey = key.toUpperCase().replace(/[^A-Z]/g, "");
-
-    if (cleanKey.length !== cleanMessage.length) {
-      setError("Klucz musi mieć dokładnie tyle liter co wiadomość!");
-      setCipher("");
+    if (!message) {
+      setError("Najpierw wpisz wiadomość!");
       return;
     }
 
-    let result = "";
-    for (let i = 0; i < cleanMessage.length; i++) {
-      const m = alphabet.indexOf(cleanMessage[i]);
-      const k = alphabet.indexOf(cleanKey[i]);
-      const c = (m + k) % 26;
-      result += alphabet[c];
-    }
+    const encoder = new TextEncoder();
+    const msgBytes = encoder.encode(message);
 
-    setCipher(result);
+    const randomBytes = crypto.getRandomValues(new Uint8Array(msgBytes.length));
+
+    const base64Key = btoa(String.fromCharCode(...randomBytes));
+
+    setKey(base64Key);
     setError("");
+    setOutput("");
   };
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(cipher);
+  // 🔐 XOR OTP (szyfrowanie + deszyfrowanie to samo)
+  const processOTP = () => {
+    try {
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+
+      const msgBytes = encoder.encode(message);
+
+      if (!key) {
+        setError("Brak klucza!");
+        return;
+      }
+
+      // base64 -> bytes
+      const keyBytes = Uint8Array.from(atob(key), (c) =>
+        c.charCodeAt(0)
+      );
+
+      if (keyBytes.length !== msgBytes.length) {
+        setError(
+          `Klucz musi mieć dokładnie ${msgBytes.length} bajtów (ma ${keyBytes.length})`
+        );
+        setOutput("");
+        return;
+      }
+
+      const resultBytes = new Uint8Array(msgBytes.length);
+
+      for (let i = 0; i < msgBytes.length; i++) {
+        resultBytes[i] = msgBytes[i] ^ keyBytes[i]; // XOR 🔥
+      }
+
+      const resultBase64 = btoa(String.fromCharCode(...resultBytes));
+
+      setOutput(resultBase64);
+      setError("");
+    } catch (e) {
+      setError("Błąd podczas szyfrowania");
+    }
   };
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-start p-8 space-y-6">
-      <h1 className="text-2xl font-bold">Zaszyfruj wiadomość (OTP)</h1>
+    <main className="min-h-screen flex flex-col items-center p-6 space-y-4">
+      <h1 className="text-2xl font-bold">🔐 One Time Pad XOR</h1>
 
-      <p className="font-bold">Wpisz wiadomość, którą chcesz zaszyfrować.</p>
+      {/* WIADOMOŚĆ */}
       <textarea
+        className="border p-2 w-full max-w-xl h-32 font-mono"
+        placeholder="Wpisz wiadomość (PL znaki, spacje, emoji OK)"
         value={message}
         onChange={(e) => setMessage(e.target.value)}
-        className="border rounded p-2 w-full max-w-lg h-24 font-mono font-bold"
-        placeholder="Twoja wiadomość..."
       />
 
-      <p className="font-bold">Tajny klucz (możesz wpisać lub wygenerować):</p>
-      <div className="flex space-x-2">
-        <input
-          value={key}
-          onChange={(e) => setKey(e.target.value.toUpperCase())}
-          className="border rounded p-2 flex-1 font-mono font-bold"
-          placeholder="Klucz..."
-        />
+      {/* KLUCZ */}
+      <input
+        className="border p-2 w-full max-w-xl font-mono"
+        placeholder="Klucz (base64)"
+        value={key}
+        onChange={(e) => setKey(e.target.value)}
+      />
+
+      {/* BUTTONY */}
+      <div className="flex gap-3">
         <button
           onClick={generateKey}
-          className="bg-blue-600 text-white px-4 rounded font-bold"
+          className="bg-blue-600 text-white px-4 py-2 rounded font-bold"
         >
-          Wygeneruj klucz
+          🔑 Generuj klucz
+        </button>
+
+        <button
+          onClick={processOTP}
+          className="bg-green-600 text-white px-4 py-2 rounded font-bold"
+        >
+          🔐 Szyfruj / Odszyfruj
         </button>
       </div>
 
-      <button
-        onClick={encryptOTP}
-        className="bg-green-600 text-white px-4 py-2 rounded font-bold"
-      >
-        Wygeneruj szyfr
-      </button>
-
-      {error && <p className="text-red-600 font-semibold font-bold">{error}</p>}
-
-      {cipher && (
-        <div className="flex flex-col space-y-2">
-          <p className="font-mono font-bold text-xl bg-gray-200 p-2 rounded">
-            Wygenerowany szyfr: {cipher}
-          </p>
-          <button
-            onClick={copyToClipboard}
-            className="bg-gray-800 text-white px-4 py-2 rounded font-bold"
-          >
-            Skopiuj szyfr
-          </button>
-        </div>
+      {/* ERROR */}
+      {error && (
+        <p className="text-red-600 font-bold">{error}</p>
       )}
 
-      <Link href="/decrypt" className="text-blue-700 underline mt-4 font-bold">
-        Odszyfruj wiadomość
-      </Link>
+      {/* OUTPUT */}
+      {output && (
+        <div className="bg-gray-200 p-3 w-full max-w-xl break-all">
+          <p className="font-bold">Wynik (base64):</p>
+          <p className="font-mono">{output}</p>
+        </div>
+      )}
     </main>
   );
 }
